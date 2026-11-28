@@ -369,6 +369,7 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
   <div class="lp-h"><b>Vraie voiture</b><button id="lpX" aria-label="Fermer">✕</button></div>
   <p class="lp-st" id="lpSt"><i></i><span id="lpStTxt">Manette non connectée</span></p>
   <button class="btn blue" id="lpConn">Connecter la manette (USB)</button>
+  <button class="btn" id="lpBle" style="margin-top:8px;background:#7a5cff;box-shadow:0 5px 0 #5a3fd6">Connecter sans fil (Bluetooth)</button>
   <div class="lp-modes">
     <button data-lm="mirror" disabled>Miroir<small>manette → 3D</small></button>
     <button data-lm="pilot" disabled>Pilote<small>site → voiture</small></button>
@@ -377,7 +378,7 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
   <div class="lp-live"><span>ANGLE<b id="lpA">–</b></span><span>VITESSE<b id="lpV">–</b></span><span>SOURCE<b id="lpS">–</b></span></div>
   <button class="lp-stop" id="lpStop">STOP (X)</button>
   <div class="lp-warn" id="lpWarn">Les joysticks de la manette ont la priorité.</div>
-  <p class="lp-note" id="lpNote">Branchez la manette en USB. Chrome ou Edge sur ordinateur. Les vrais joysticks sont toujours prioritaires ; si le site se tait 0,3 s, la voiture s'arrête.</p>
+  <p class="lp-note" id="lpNote">Connectez la manette en USB, ou sans fil en Bluetooth (Chrome ou Edge). Les vrais joysticks sont toujours prioritaires ; si le site se tait 0,3 s, la voiture s'arrête.</p>
 </div>
 <div class="labpanel shadow" id="labPanel" role="region" aria-label="Labo de pilotage">
   <div class="lp-h"><b>Labo · nouveaux pilotages</b><button id="labX" aria-label="Fermer">✕</button></div>
@@ -1358,7 +1359,7 @@ addEventListener('keydown',e=>{
    ====================================================================== */
 const LINK={port:null,writer:null,mode:'off',ang:90,pwm:0,src:'-',last:0,t:0,s:0,busy:false,
   fresh(){return performance.now()-this.last<500;}};
-function lpSet(on,txt){$('lpSt').classList.toggle('on',on);$('lpStTxt').textContent=txt;document.querySelectorAll('[data-lm]').forEach(b=>b.disabled=!on);$('lpConn').textContent=on?'Déconnecter':'Connecter la manette (USB)';}
+function lpSet(on,txt){$('lpSt').classList.toggle('on',on);$('lpStTxt').textContent=txt;document.querySelectorAll('[data-lm]').forEach(b=>b.disabled=!on);$('lpConn').textContent=on?'Déconnecter':'Connecter la manette (USB)';if($('lpBle'))$('lpBle').style.display=on?'none':'';}
 function lpMode(m){
   LINK.mode=m;document.querySelectorAll('[data-lm]').forEach(b=>b.classList.toggle('on',b.dataset.lm===m));
   if(m!=='off'){
@@ -1400,6 +1401,33 @@ async function linkConnect(){
     if(LINK.port===port&&!LINK.closing)linkClose(true);
   })();
 }
+/* ---- Liaison SANS FIL : Bluetooth (Web Bluetooth, Chrome / Edge) ----
+   La manette (manette_nitro_ble.ino) est un périphérique BLE « NITRO-Manette »
+   avec un service de type UART : TX (notifications) = lignes N,angle,vitesse,source
+   RX (écriture) = W,angle,vitesse ou X. Mêmes messages que par USB. */
+const BLE_SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e',BLE_RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',BLE_TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+async function linkConnectBle(){
+  if(LINK.port){await linkClose();return;}
+  if(!navigator.bluetooth){toast('Le Bluetooth web marche dans Chrome ou Edge (ordinateur ou Android).');$('lpNote').textContent='Ce navigateur ne permet pas le Bluetooth web : utilisez Chrome ou Edge sur ordinateur ou Android (pas iPhone).';return;}
+  let device;
+  try{device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'NITRO'}],optionalServices:[BLE_SVC]});}catch(e){return;}
+  lpSet(true,'Connexion Bluetooth…');
+  try{
+    const server=await device.gatt.connect();
+    const svc=await server.getPrimaryService(BLE_SVC);
+    const rx=await svc.getCharacteristic(BLE_RX),tx=await svc.getCharacteristic(BLE_TX);
+    let chain=Promise.resolve();
+    const port={ble:true,device,close:async()=>{try{device.gatt.disconnect();}catch(e){}}};
+    LINK.port=port;LINK.closing=false;LINK.reader=null;LINK.enc=new TextEncoder();
+    LINK.writer={write:d=>(chain=chain.then(()=>(rx.writeValueWithoutResponse?rx.writeValueWithoutResponse(d):rx.writeValue(d))).catch(()=>{})),releaseLock(){}};
+    const dec=new TextDecoder();let buf='';
+    tx.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);let i;while((i=buf.indexOf('\n'))>=0){linkLine(buf.slice(0,i).trim());buf=buf.slice(i+1);}if(buf.length>400)buf='';});
+    await tx.startNotifications();
+    device.addEventListener('gattserverdisconnected',()=>{if(LINK.port===port&&!LINK.closing)linkClose(true);});
+    LINK.last=0;LINK.note0=LINK.note0||$('lpNote').textContent;lpSet(true,'Manette connectée sans fil, en attente des données…');
+    setTimeout(()=>{if(LINK.port===port&&!LINK.last){lpSet(true,'Bluetooth connecté mais aucune donnée');$('lpNote').textContent='La manette ne parle pas au site : téléversez manette_nitro_ble.ino sur la manette, puis reconnectez.';}},3000);
+  }catch(e){try{device.gatt.disconnect();}catch(x){}LINK.port=null;lpSet(false,'Connexion Bluetooth impossible');toast('Bluetooth : '+(e.message||e));}
+}
 function linkSend(t){if(!LINK.writer)return Promise.resolve();return LINK.writer.write(LINK.enc.encode(t)).catch(()=>{});}
 async function linkClose(lost){
   const port=LINK.port;if(!port)return;LINK.closing=true;LINK.port=null;lpMode('off');
@@ -1407,7 +1435,7 @@ async function linkClose(lost){
   try{if(LINK.writer)LINK.writer.releaseLock();}catch(e){}
   try{if(LINK.reader)await LINK.reader.cancel();}catch(e){}
   try{await port.close();}catch(e){}
-  LINK.writer=null;LINK.reader=null;lpSet(false,lost?'Manette débranchée':'Manette non connectée');['lpA','lpV','lpS'].forEach(id=>$(id).textContent='–');
+  LINK.writer=null;LINK.reader=null;lpSet(false,lost?'Manette déconnectée':'Manette non connectée');['lpA','lpV','lpS'].forEach(id=>$(id).textContent='–');
 }
 function linkStop(){if(LINK.mode!=='off'){lpMode('off');toast('STOP : la vraie voiture s\'arrête');}linkSend('W,90,0\n');}
 setInterval(()=>{
@@ -1421,7 +1449,7 @@ setInterval(()=>{
 },50);
 $('realChip').onclick=()=>$('linkPanel').classList.toggle('open');
 $('lpX').onclick=()=>$('linkPanel').classList.remove('open');
-$('lpConn').onclick=linkConnect;$('lpStop').onclick=linkStop;
+$('lpConn').onclick=linkConnect;$('lpBle').onclick=linkConnectBle;$('lpStop').onclick=linkStop;
 document.querySelectorAll('[data-lm]').forEach(b=>b.onclick=()=>lpMode(LINK.mode===b.dataset.lm?'off':b.dataset.lm));
 $('lpMax').oninput=e=>{$('lpMaxV').textContent=e.target.value+' %';};
 addEventListener('keydown',e=>{if((e.key==='x'||e.key==='X')&&LINK.mode!=='off'&&!/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||'')){linkStop();}},true);
