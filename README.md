@@ -48,6 +48,12 @@ Le projet présenté sous forme de jeu de football 3D dans le navigateur (Three.
 - **QR code** sur l'écran géant (et dans la présentation) pour ouvrir le site sur téléphone ;
 - la liste des tâches s'enregistre automatiquement : rien n'est perdu en fermant la page.
 
+### Connexion à la vraie manette : USB ou sans fil (Bluetooth)
+
+- **USB** : bouton « Connecter la manette (USB) » (Web Serial).
+- **Sans fil** : bouton « Connecter sans fil (Bluetooth) » (Web Bluetooth, Chrome ou Edge sur ordinateur ou Android). La manette doit avoir le code `arduino/manette_nitro_ble/manette_nitro_ble.ino` (Arduino IDE : *Partition Scheme* = **Huge APP**). Elle apparaît sous le nom « NITRO-Manette ».
+- Les deux liaisons marchent sur le site (modes Miroir et Pilote, stop vocal, base de données) **et** dans le Grand Prix.
+
 ### Base de données (bouton « Données »)
 
 Une vraie base **SQLite** tourne dans le navigateur (sql.js, WebAssembly, dossier `vendor/`) et se sauvegarde toute seule (IndexedDB) :
