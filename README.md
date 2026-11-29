@@ -15,17 +15,17 @@ Projet de groupe ESIEE-IT (2026–2027) : une voiture radiocommandée **et sa ma
 |---|---|
 | Liaison | ESP32 → ESP32 en direct (Wi-Fi sans routeur), la manette reconnaît la voiture par son identifiant unique |
 | Fréquence | 20 commandes par seconde (direction + vitesse) |
-| Moteur | Le **DRV8871** est un **hacheur** : il découpe très vite la tension de la batterie pour contrôler le moteur arrière |
-| Énergie | Batterie 7,4 V : chemin 1 vers le moteur arrière (via le hacheur DRV8871), chemin 2 via un abaisseur réglé à 5 V (4,99 V mesurés) pour l'ESP32 et le servomoteur |
+| Moteur | Le **pont en H L298N** commande le moteur arrière : vitesse (PWM) et sens de rotation (marche avant / arrière) |
+| Énergie | Batterie 7,4 V : chemin 1 vers le moteur arrière (via la L298N), chemin 2 via un abaisseur réglé à 5 V (4,99 V mesurés) pour l'ESP32 et le servomoteur |
 | Manette | ESP32, deux joysticks (gauche = direction, droite = vitesse), écran LCD 20×4 « DIR \| GAZ », conduite progressive |
 
 ### Arrêt au stand
-La première carte moteur, une **L298N**, chauffait et perdait de la puissance : elle a été remplacée par un **DRV8871**, un hacheur plus moderne et plus efficace qui contrôle le moteur.
+Au début, une première **L298N** puis plusieurs modules **DRV8871** ne délivraient aucune tension en sortie (vérifié au multimètre). Une **L298N** neuve a réglé le problème.
 
 ## Avancement
 
-**Fait (14 / 15 tâches, 93 %)**
-- Voiture : ESP32, hacheur DRV8871 pour le moteur, servomoteur de direction, double alimentation 7,4 V / 5 V, code angle + vitesse, la voiture avance, recule et tourne
+**Fait (16 / 16 tâches retenues)**
+- Voiture : ESP32, pont en H L298N pour le moteur, servomoteur de direction, double alimentation 7,4 V / 5 V, code angle + vitesse, la voiture avance, recule et tourne
 - Manette : ESP32 + 2 joysticks, écran DIR | GAZ, conduite progressive à 20 envois/s
 - Liaison directe ESP32 → ESP32 par identifiant unique
 - Base de données SQLite reliée au site (sessions, télémétrie, événements, tours)
@@ -33,7 +33,7 @@ La première carte moteur, une **L298N**, chauffait et perdait de la puissance :
 **À faire**
 - Finir la coque de la manette (imprimée en 3D, en cours)
 
-**Retiré** : LED, klaxon, coque de la voiture et calcul de la vitesse réelle (choix de l'équipe), capteur de température
+**Retiré** : LED, klaxon et calcul de la vitesse réelle (choix de l'équipe), capteur de température
 
 ## Le site : NITRO Arena
 
@@ -82,4 +82,4 @@ Pour l'ouvrir en local : `python -m http.server` dans ce dossier, puis http://lo
 
 ---
 
-*English summary — NITRO is an ESIEE-IT group project: a remote-controlled car and its custom controller, built around two ESP32 boards talking directly to each other (20 commands per second, the motor driven by a DRV8871 chopper, dual 7.4 V / 5 V power). The project website is a 3D football game: scoring in each goal reveals what is done or what is left to do.*
+*English summary — NITRO is an ESIEE-IT group project: a remote-controlled car and its custom controller, built around two ESP32 boards talking directly to each other (20 commands per second, the motor driven by an L298N H-bridge, dual 7.4 V / 5 V power). The project website (Three.js) shows the car in 3D, drives the real car over USB or Bluetooth, includes a Grand Prix mode and logs every session in a SQLite database.*

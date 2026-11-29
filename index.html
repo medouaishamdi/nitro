@@ -533,7 +533,7 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
   <p>Deux cartes ESP32, chacune avec le Wi-Fi intégré, communiquent à distance, instantanément, sans box Internet : la manette reconnaît la voiture par son identifiant unique.</p>
   <div class="facts">
     <div class="fact"><b>20</b><span>envois par seconde</span></div>
-    <div class="fact"><b>DRV8871</b><span>le hacheur qui contrôle le moteur</span></div>
+    <div class="fact"><b>L298N</b><span>le pont en H qui contrôle le moteur</span></div>
     <div class="fact"><b>7,4 V</b><span>batterie, deux circuits</span></div>
     <div class="fact"><b>2</b><span>ESP32, zéro box</span></div>
   </div>
@@ -543,11 +543,11 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
 
 <template id="tpl-archi">
   <h3 style="margin-top:0">La voiture : deux chemins d'énergie</h3>
-  <div class="diagram"><svg viewBox="0 0 560 300" role="img" aria-label="La batterie 7,4 V alimente le DRV8871 et le moteur arrière ; un abaisseur à 5 V alimente l'ESP32 et le servomoteur ; l'ESP32 commande les deux">
+  <div class="diagram"><svg viewBox="0 0 560 300" role="img" aria-label="La batterie 7,4 V alimente le L298N et le moteur arrière ; un abaisseur à 5 V alimente l'ESP32 et le servomoteur ; l'ESP32 commande les deux">
     <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d4a100"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f7cff"/></marker></defs>
     <g font-family="Nunito, sans-serif" font-weight="800" font-size="14" fill="#10213b" text-anchor="middle">
       <rect x="20" y="20" width="150" height="60" rx="14" fill="#fff" stroke="#ffcc29" stroke-width="3"/><text x="95" y="46">Batterie</text><text x="95" y="66" font-size="12" fill="#5a6b85">7,4 V</text>
-      <rect x="370" y="20" width="170" height="60" rx="14" fill="#fff" stroke="#ff7a1a" stroke-width="3"/><text x="455" y="46">DRV8871</text><text x="455" y="66" font-size="12" fill="#5a6b85">→ moteur arrière</text>
+      <rect x="370" y="20" width="170" height="60" rx="14" fill="#fff" stroke="#ff7a1a" stroke-width="3"/><text x="455" y="46">L298N</text><text x="455" y="66" font-size="12" fill="#5a6b85">→ moteur arrière</text>
       <path d="M170 50H364" stroke="#ff7a1a" stroke-width="3" marker-end="url(#m1)"/><text x="267" y="40" font-size="11.5" fill="#d85a00">chemin 1 · pleine puissance</text>
       <rect x="20" y="120" width="150" height="60" rx="14" fill="#fff" stroke="#d7e3ef" stroke-width="3"/><text x="95" y="146">Abaisseur</text><text x="95" y="166" font-size="12" fill="#5a6b85">7,4 V → 5 V</text>
       <path d="M95 80V114" stroke="#d4a100" stroke-width="3" marker-end="url(#m2)"/><text x="132" y="102" font-size="11.5" fill="#a07800">chemin 2</text>
@@ -556,14 +556,14 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
       <path d="M95 180V214" stroke="#d4a100" stroke-width="3" marker-end="url(#m2)"/>
       <rect x="20" y="220" width="190" height="60" rx="14" fill="#fff" stroke="#1f7cff" stroke-width="3"/><text x="115" y="246">ESP32 · voiture</text><text x="115" y="266" font-size="12" fill="#5a6b85">reçoit et commande</text>
       <path d="M210 250C300 250 380 230 430 186" stroke="#1f7cff" stroke-width="2.5" fill="none" marker-end="url(#m3)"/>
-      <rect x="380" y="232" width="160" height="38" rx="19" fill="#fff1e5" stroke="#ff7a1a" stroke-width="2"/><text x="460" y="256" font-size="12" fill="#d85a00">DRV8871 = hacheur</text>
+      <rect x="380" y="232" width="160" height="38" rx="19" fill="#fff1e5" stroke="#ff7a1a" stroke-width="2"/><text x="460" y="256" font-size="12" fill="#d85a00">L298N = pont en H</text>
     </g></svg></div>
   <h3>La manette : un pouce, une fonction</h3>
   <p>Une carte ESP32, deux joysticks et un écran. Le pouce gauche ne fait que tourner, le pouce droit ne fait qu'accélérer ou reculer. L'écran bleu 20×4 est coupé en deux : <b>DIR</b> à gauche, <b>GAZ</b> à droite (au repos : « CENTRE | STOP »). L'écran en bas à gauche de ce jeu le reproduit.</p>
   <p>Plus on pousse le joystick, plus la voiture va vite. Les commandes partent vingt fois par seconde : la conduite est immédiate.</p>
-  <h3>Le hacheur : le DRV8871</h3>
-  <p>L'ESP32 ne peut pas alimenter le moteur directement : il est trop faible. Entre les deux, le <b>DRV8871</b> joue le rôle de <b>hacheur</b> : il découpe très vite la tension de la batterie (7,4 V) pour contrôler le moteur. Plus l'ESP32 demande de vitesse, plus le moteur reçoit de puissance.</p>
-  <div class="callout"><b>Arrêt au stand :</b> la première carte moteur, une L298N, chauffait et gaspillait la batterie. Elle a été remplacée par le DRV8871, un hacheur plus moderne et plus efficace qui contrôle le moteur.</div>
+  <h3>Le pont en H : la L298N</h3>
+  <p>L'ESP32 ne peut pas alimenter le moteur directement : il est trop faible. Entre les deux, le <b>pont en H L298N</b> commande le moteur à partir de la batterie (7,4 V) : il règle la vitesse (PWM) et inverse le sens pour la marche arrière. Plus l'ESP32 demande de vitesse, plus le moteur reçoit de puissance.</p>
+  <div class="callout"><b>Arrêt au stand :</b> au début, une première L298N et plusieurs modules L298N ne délivraient aucune tension en sortie (vérifié au multimètre). Une L298N neuve a réglé le problème : c'est elle qui commande le moteur aujourd'hui.</div>
 </template>
 
 <template id="tpl-tele">
@@ -600,7 +600,7 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
   <h3>Les cartes du garage</h3>
   <div class="cards">
     <button class="card" data-lb="0" style="--c:#7a5cff"><img src="media/manette.jpg" alt="Manette : coque jaune imprimée en 3D, écran bleu, deux joysticks"><span class="rar">EXOTIQUE</span><div class="cap"><b>La manette</b><small>Coque jaune imprimée en 3D</small></div></button>
-    <button class="card" data-lb="1" style="--c:#f0384b"><img src="media/chassis.jpg" alt="Châssis de la voiture : abaisseur affichant 4,99 V, DRV8871, ESP32 et batterie"><span class="rar">IMPORT</span><div class="cap"><b>La voiture</b><small>Abaisseur réglé : 4,99 V</small></div></button>
+    <button class="card" data-lb="1" style="--c:#f0384b"><img src="media/chassis.jpg" alt="Châssis de la voiture : abaisseur affichant 4,99 V, L298N, ESP32 et batterie"><span class="rar">IMPORT</span><div class="cap"><b>La voiture</b><small>Abaisseur réglé : 4,99 V</small></div></button>
     <button class="card" data-lb="2" style="--c:#1f7cff"><img src="media/manette_lcd.jpg" alt="Écran LCD bleu affichant DIR | GAZ et CENTRE | STOP"><span class="rar">TRÈS RARE</span><div class="cap"><b>L'écran</b><small>DIR | GAZ · CENTRE | STOP</small></div></button>
     <button class="card" data-lb="3" style="--c:#22b45a"><img src="media/esp32_on.jpg" alt="ESP32 sous tension, LED rouge allumée"><span class="rar">RARE</span><div class="cap"><b>Sous tension</b><small>LED rouge : l'ESP32 est vivant</small></div></button>
   </div>
@@ -670,6 +670,92 @@ const canvas=$('game');
 let heads,renderer,scene,cam,carG,ballM,frontPivots=[],wheels=[],ledL,ledR,ledRear,crowd,crowdBase=[],jumbo,jumboCtx,jumboTex,confetti,confVel,flameP,flameLife,padMeshes=[],boostPads=[],clouds=[];
 const THREE_OK=!!window.THREE;
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;}
+// ---- NITRO : la vraie voiture (Peugeot 207 rallye jaune n°17 sur châssis crawler)
+// renvoie un THREE.Group ; ordre des enfants :
+// 0 châssis, 1 pare-chocs, 2 plaque rouge, 3 pont en H L298N, 4 batterie, 5 ESP32 + abaisseur, 6 câbles,
+// 7-10 roues (AVG, AVD, ARG, ARD), 11 coque, 12 aileron, 13 phare G, 14 phare D, 15 feux arrière
+function nitroCanvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;}
+function buildNitro207(opt){
+  opt=opt||{};
+  const MAT=opt.Mat||THREE.MeshStandardMaterial,BODY=opt.body||'#ffd21a',shadow=opt.shadow!==false;
+  const G=new THREE.Group();
+  const mat=(o)=>{if(MAT!==THREE.MeshStandardMaterial){delete o.roughness;delete o.metalness;}return new MAT(o);};
+  const add=(parent,geo,m,x,y,z)=>{const s=new THREE.Mesh(geo,m);s.position.set(x,y,z);if(shadow)s.castShadow=true;parent.add(s);return s;};
+  const black=mat({color:0x15171c,roughness:.6});
+  const stripes=(g,x,y,w,h,vert)=>{const cols=['#c8102e','#ffffff','#1e3f9e','#111111','#c8102e'];const n=cols.length;
+    cols.forEach((c,i)=>{g.fillStyle=c;if(vert)g.fillRect(x+i*w/n,y,w/n+1,h);else g.fillRect(x,y+i*h/n,w,h/n+1);});};
+  // ---------- châssis + électronique
+  add(G,new THREE.BoxGeometry(1.35,.22,3.3),black,0,.55,0);
+  add(G,new THREE.BoxGeometry(1.5,.26,.32),black,0,.6,2.0);
+  add(G,new THREE.BoxGeometry(1.3,.05,2.3),mat({color:0xe8231f,roughness:.5}),0,.7,-.05);
+  const hb=new THREE.Group();hb.position.set(.28,.78,.55);G.add(hb);
+  add(hb,new THREE.BoxGeometry(.45,.05,.45),mat({color:0xc8102e}),0,0,0);add(hb,new THREE.BoxGeometry(.22,.22,.12),black,0,.13,0);
+  add(G,new THREE.BoxGeometry(.5,.24,1.15),mat({color:0x22252e,roughness:.35}),-.3,.86,-.75);
+  const eb=new THREE.Group();eb.position.set(.25,.76,-.55);G.add(eb);
+  add(eb,new THREE.BoxGeometry(.38,.04,.7),mat({color:0x1d4fd8}),0,0,0);add(eb,new THREE.BoxGeometry(.3,.05,.3),mat({color:0x1f6fd0}),0,.05,-.55);
+  add(eb,new THREE.BoxGeometry(.16,.03,.1),new THREE.MeshBasicMaterial({color:0xff3344}),0,.06,-.55);
+  const wire=add(G,new THREE.TorusGeometry(.42,.03,6,24,Math.PI*1.25),mat({color:0xff8c1a}),-.1,.9,.15);wire.rotation.y=Math.PI/2;
+  // ---------- roues tout-terrain
+  const R=.58,W=.5,tread=nitroCanvas(256,64,(g,w,h)=>{g.fillStyle='#141414';g.fillRect(0,0,w,h);g.fillStyle='#2a2a2a';for(let i=0;i<16;i++){const x=i*16;g.fillRect(x,0,8,h*.45);g.fillRect(x+8,h*.55,8,h*.45);}});
+  tread.wrapS=THREE.RepeatWrapping;tread.repeat.set(2,1);
+  const tire=mat({map:tread,color:0xffffff,roughness:.95}),rim=mat({color:0x1a1a1a,roughness:.4,metalness:.4}),hub=mat({color:0x3a3d44,roughness:.4});
+  const wg=new THREE.CylinderGeometry(R,R,W,28,1,false);wg.rotateZ(Math.PI/2);
+  const wheels=[],front=[];
+  for(const [x,z,f] of [[-1.05,1.3,1],[1.05,1.3,1],[-1.05,-1.3,0],[1.05,-1.3,0]]){
+    const pv=new THREE.Group();pv.position.set(x,R,z);G.add(pv);
+    const w=new THREE.Mesh(wg,tire);if(shadow)w.castShadow=true;pv.add(w);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(R*.6,R*.6,W+.02,12).rotateZ(Math.PI/2),rim);w.add(r);
+    for(let k=0;k<5;k++){const sp=new THREE.Mesh(new THREE.BoxGeometry(W+.04,.07,R*1.05),hub);sp.rotation.x=k*Math.PI/5;w.add(sp);}
+    wheels.push(w);if(f)front.push(pv);}
+  // ---------- coque Peugeot 207 rallye
+  const body=new THREE.Group();G.add(body);
+  const side=(flip)=>nitroCanvas(512,128,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);
+    g.save();if(flip){g.translate(w,0);g.scale(-1,1);}
+    g.fillStyle='#111';g.fillRect(0,h*.82,w,h*.18);
+    g.save();g.translate(w*.62,0);g.transform(1,0,-.6,1,0,0);stripes(g,0,0,70,h*.82,true);g.restore();
+    g.fillStyle='#c8102e';g.fillRect(w*.0,h*.62,w*.22,h*.12);
+    g.restore();
+    g.fillStyle='#111';g.font='bold 28px Arial, sans-serif';g.textBaseline='middle';g.textAlign='center';
+    g.fillText('PEUGEOT 207',flip?w*.56:w*.44,h*.47);});
+  const top=nitroCanvas(256,512,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);stripes(g,w*.58,0,w*.3,h,true);});
+  const nose=nitroCanvas(512,160,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);
+    g.fillStyle='#c8102e';g.fillRect(w*.18,h*.5,w*.64,h*.3);g.fillStyle='#fff';g.font='bold 44px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('TOTAL',w/2,h*.66);
+    g.fillStyle='#111';g.fillRect(w*.35,h*.18,w*.3,h*.18);g.fillStyle='#ddd';g.beginPath();g.arc(w/2,h*.27,9,0,7);g.fill();});
+  const tail=nitroCanvas(512,160,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);g.fillStyle='#111';g.fillRect(w*.3,h*.55,w*.4,h*.2);
+    g.fillStyle='#fff';g.font='bold 26px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('NITRO 17',w/2,h*.65);});
+  const sideL=mat({map:side(false),roughness:.45}),sideR=mat({map:side(true),roughness:.45}),topM=mat({map:top,roughness:.4}),
+        noseM=mat({map:nose,roughness:.45}),tailM=mat({map:tail,roughness:.45}),yel=mat({color:new THREE.Color(BODY),roughness:.45});
+  // bas de caisse : +x,-x,+y,-y,+z,-z
+  add(body,new THREE.BoxGeometry(1.95,.62,3.9),[sideR,sideL,topM,black,noseM,tailM],0,1.08,0);
+  // capot plongeant
+  const hood=add(body,new THREE.BoxGeometry(1.8,.16,1.25),[yel,yel,topM,yel,yel,yel],0,1.44,1.2);hood.rotation.x=.12;
+  // habitacle : vitres sombres, toit rayé avec le 17
+  const glass=mat({color:0x101722,roughness:.15,metalness:.5});
+  const roof=nitroCanvas(256,256,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);stripes(g,w*.6,0,w*.3,h,true);
+    g.fillStyle='#fff';g.fillRect(w*.08,h*.25,w*.45,h*.5);g.strokeStyle='#111';g.lineWidth=6;g.strokeRect(w*.08,h*.25,w*.45,h*.5);
+    g.save();g.translate(w*.305,h*.5);g.rotate(Math.PI/2);g.fillStyle='#111';g.font='bold 92px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('17',0,4);g.restore();});
+  const ws=nitroCanvas(256,96,(g,w,h)=>{g.fillStyle='#101722';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,0,w,h*.28);
+    g.fillStyle='#111';g.font='bold 22px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('PEUGEOT',w/2,h*.15);});
+  const sideWin=nitroCanvas(256,96,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);g.fillStyle='#101722';g.beginPath();g.moveTo(w*.12,h*.88);g.lineTo(w*.3,h*.12);g.lineTo(w*.92,h*.12);g.lineTo(w*.95,h*.88);g.fill();
+    g.fillStyle=BODY;g.fillRect(w*.56,0,w*.05,h);});
+  const swm=mat({map:sideWin,roughness:.3}),wsm=mat({map:ws,roughness:.2}),rfm=mat({map:roof,roughness:.4});
+  add(body,new THREE.BoxGeometry(1.66,.58,2.45),[swm,swm,rfm,black,wsm,glass],0,1.68,-.62);
+  // élargisseurs d'ailes noirs
+  for(const [x,z] of [[-1.0,1.3],[1.0,1.3],[-1.0,-1.3],[1.0,-1.3]])add(body,new THREE.BoxGeometry(.14,.16,1.25),black,x,1.36,z);
+  // rétroviseurs
+  for(const x of [-.9,.9])add(body,new THREE.BoxGeometry(.16,.12,.1),yel,x,1.62,.45);
+  // ---------- aileron
+  const wingG=new THREE.Group();wingG.position.set(0,2.08,-1.78);G.add(wingG);
+  add(wingG,new THREE.BoxGeometry(1.85,.06,.5),black,0,0,0);for(const x of [-.86,.86])add(wingG,new THREE.BoxGeometry(.06,.2,.5),black,x,.06,0);
+  for(const x of [-.55,.55])add(wingG,new THREE.BoxGeometry(.07,.38,.12),black,x,-.2,.12);
+  // ---------- phares et feux (pilotés par le jeu)
+  const ledL=add(G,new THREE.BoxGeometry(.34,.14,.06),new THREE.MeshBasicMaterial({color:0x6b5a10}),-.62,1.2,1.97);
+  const ledR=add(G,new THREE.BoxGeometry(.34,.14,.06),new THREE.MeshBasicMaterial({color:0x6b5a10}),.62,1.2,1.97);
+  const ledRear=add(G,new THREE.BoxGeometry(1.5,.12,.06),new THREE.MeshBasicMaterial({color:0x5a0d14}),0,1.25,-1.97);
+  G.userData={wheels,front,ledL,ledR,ledRear,body,wing:wingG};
+  return G;
+}
+
 function build(){
   renderer=new THREE.WebGLRenderer({canvas,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -698,7 +784,7 @@ function build(){
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x7fcf7a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;ground.receiveShadow=true;scene.add(ground);
 
   // ---- boards around the pitch, with project words on them
-  const boardWords=['ESP32','DRV8871','20 Hz','HACHEUR','7,4 V','SERVO','ESIEE-IT','NITRO'];
+  const boardWords=['ESP32','L298N','20 Hz','PONT EN H','7,4 V','SERVO','ESIEE-IT','NITRO'];
   const mkBoard=(len,word,col)=>new THREE.MeshStandardMaterial({map:canvasTex(512,64,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='34px "Russo One", Impact, sans-serif';g.textAlign='center';g.textBaseline='middle';for(let k=0;k<2;k++)g.fillText(word,w*(k+.5)/2,h/2+2);}),roughness:.6});
   let bi=0;
   const board=(x,z,len,rotY,col)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(len,1.3,.35),[0,0,0,0,mkBoard(len,boardWords[bi++%boardWords.length],col),mkBoard(len,'',col)].map(v=>v||new THREE.MeshStandardMaterial({color:new THREE.Color(col)})));m.position.set(x,.65,z);m.rotation.y=rotY;m.castShadow=true;m.receiveShadow=true;scene.add(m);};
@@ -782,25 +868,10 @@ function build(){
   ballM=new THREE.Mesh(new THREE.SphereGeometry(ball.r,32,24),new THREE.MeshStandardMaterial({map:bt,roughness:.35,metalness:.05}));ballM.castShadow=true;scene.add(ballM);
   const ring2=new THREE.Mesh(new THREE.RingGeometry(1.6,1.9,40),new THREE.MeshBasicMaterial({color:0x10213b,transparent:true,opacity:.25}));ring2.rotation.x=-Math.PI/2;ring2.position.y=.03;ballM.userData.ring=ring2;scene.add(ring2);
 
-  // ---- the car (our real prototype, chunkier)
-  carG=new THREE.Group();carG.scale.setScalar(1.25);scene.add(carG);
-  const black=new THREE.MeshStandardMaterial({color:0x1b1f27,roughness:.45,metalness:.25});
-  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;carG.add(m);return m;};
-  add(new THREE.BoxGeometry(1.6,.3,3.1),black,0,.42,0);
-  add(new THREE.BoxGeometry(1.2,.24,.6),black,0,.45,1.75);
-  const brd=(w,d,col,x,y,z)=>add(new THREE.BoxGeometry(w,.07,d),new THREE.MeshStandardMaterial({color:col,roughness:.4}),x,y,z);
-  brd(.9,.6,0x1d6fd8,0,.62,1.05);brd(.55,1.0,0xd61e35,.1,.62,-.05);
-  add(new THREE.BoxGeometry(.5,.3,1.1),new THREE.MeshStandardMaterial({color:0x2b3040,roughness:.3}),-.45,.75,-.9);
-  add(new THREE.BoxGeometry(.3,.04,.1),new THREE.MeshBasicMaterial({color:0xff3344}),.15,.67,1.05);
-  const wire=add(new THREE.TorusGeometry(.38,.03,6,24,Math.PI*1.2),new THREE.MeshStandardMaterial({color:0x7d6bff}),-.55,.75,.5);wire.rotation.y=Math.PI/2;
-  add(new THREE.BoxGeometry(1.5,.07,.38),black,0,.96,-1.45);for(const sx of [-.6,.6])add(new THREE.BoxGeometry(.07,.35,.2),black,sx,.78,-1.45);
-  const num=add(new THREE.PlaneGeometry(.9,.5),new THREE.MeshBasicMaterial({map:canvasTex(128,72,(g,w,h)=>{g.fillStyle='#ff7a1a';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.font='52px "Russo One", Impact, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('04',w/2,h/2+3);})}),0,.989,-1.45);num.rotation.x=-Math.PI/2;num.rotation.z=Math.PI;
-  ledL=add(new THREE.BoxGeometry(.18,.12,.08),new THREE.MeshBasicMaterial({color:0x6b5a10}),-.5,.5,2.06);
-  ledR=add(new THREE.BoxGeometry(.18,.12,.08),new THREE.MeshBasicMaterial({color:0x6b5a10}),.5,.5,2.06);
-  ledRear=add(new THREE.BoxGeometry(1.2,.1,.06),new THREE.MeshBasicMaterial({color:0x5a0d14}),0,.5,-1.57);
-  const wg=new THREE.CylinderGeometry(.42,.42,.36,22);wg.rotateZ(Math.PI/2);
-  const tire=new THREE.MeshStandardMaterial({color:0x111216,roughness:.9}),rim=new THREE.MeshStandardMaterial({color:0xffcc29,roughness:.35});
-  for(const [x,z,f] of [[-.98,1.15,1],[.98,1.15,1],[-.98,-1.1,0],[.98,-1.1,0]]){const pv=new THREE.Group();pv.position.set(x,.42,z);carG.add(pv);const w=new THREE.Mesh(wg,tire);w.castShadow=true;pv.add(w);const r=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.38,6).rotateZ(Math.PI/2),rim);w.add(r);wheels.push(w);if(f)frontPivots.push(pv);}
+  // ---- la vraie voiture : Peugeot 207 rallye n°17 sur châssis crawler
+  carG=buildNitro207({Mat:THREE.MeshStandardMaterial});carG.scale.setScalar(1.15);scene.add(carG);
+  ledL=carG.userData.ledL;ledR=carG.userData.ledR;ledRear=carG.userData.ledRear;
+  for(const w of carG.userData.wheels)wheels.push(w);for(const p of carG.userData.front)frontPivots.push(p);
   // boost flame particles
   const N=90;flameP=new Float32Array(N*3);flameLife=new Float32Array(N);const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(flameP,3));
   const flames=new THREE.Points(fg,new THREE.PointsMaterial({color:0xff9a3c,size:.5,transparent:true,opacity:.9,depthWrite:false}));flames.frustumCulled=false;scene.add(flames);flameP.geo=fg;
@@ -1059,7 +1130,7 @@ function drawChart(){
 /* ======================================================================
    SHEETS (sections) + shared tracker
    ====================================================================== */
-const FALLBACK={"updated": "2026-11-24T15:30", "tasks": [{"id": "t01", "part": "Voiture", "title": "Choisir le cerveau : deux cartes ESP32 avec Wi-Fi intégré", "status": "done"}, {"id": "t02", "part": "Liaison", "title": "Communication directe ESP32 → ESP32, sans box, par l'identifiant unique de la voiture", "status": "done"}, {"id": "t03", "part": "Voiture", "title": "Tester la carte moteur L298N (trop de chauffe, perte de puissance)", "status": "done"}, {"id": "t04", "part": "Voiture", "title": "Passer au DRV8871 : un hacheur qui contrôle le moteur", "status": "done"}, {"id": "t05", "part": "Voiture", "title": "Servomoteur de direction sur les roues avant", "status": "done"}, {"id": "t06", "part": "Voiture", "title": "Double alimentation : 7,4 V pour le moteur, 5 V pour l'ESP32 et le servo", "status": "done"}, {"id": "t07", "part": "Voiture", "title": "Code voiture : recevoir les ordres, régler l'angle et la vitesse", "status": "done"}, {"id": "t09", "part": "Manette", "title": "Manette : ESP32 + deux joysticks (gauche = direction, droite = vitesse)", "status": "done"}, {"id": "t10", "part": "Manette", "title": "Écran LCD 20×4 : DIR à gauche, GAZ à droite", "status": "done"}, {"id": "t11", "part": "Manette", "title": "Conduite progressive, 20 envois par seconde", "status": "done"}, {"id": "t12", "part": "Voiture", "title": "La voiture avance et tourne à gauche et à droite", "status": "done"}, {"id": "t13", "part": "Voiture", "title": "Marche arrière", "status": "done", "owner": "AE"}, {"id": "t14", "part": "Voiture", "title": "LED jaunes en clignotants", "status": "dropped"}, {"id": "t15", "part": "Voiture", "title": "LED rouges allumées en marche arrière", "status": "dropped"}, {"id": "t16", "part": "Voiture", "title": "Klaxon", "status": "dropped"}, {"id": "t17", "part": "Voiture", "title": "Coque de la voiture", "status": "dropped"}, {"id": "t18", "part": "Manette", "title": "Coque de la manette", "status": "doing"}, {"id": "t19", "part": "Web & données", "title": "Base de données : sessions, télémétrie et événements", "status": "done"}, {"id": "t20", "part": "Web & données", "title": "Calcul de la vitesse et envoi dans la base", "status": "dropped"}, {"id": "t21", "part": "Web & données", "title": "Site web du projet (cette page) relié à la base", "status": "done", "owner": "MH"}, {"id": "t22", "part": "Voiture", "title": "Capteur de température", "status": "dropped"}]};
+const FALLBACK={"updated": "2026-11-29T17:00", "tasks": [{"id": "t01", "part": "Voiture", "title": "Choisir le cerveau : deux cartes ESP32 avec Wi-Fi intégré", "status": "done"}, {"id": "t02", "part": "Liaison", "title": "Communication directe ESP32 → ESP32, sans box, par l'identifiant unique de la voiture", "status": "done"}, {"id": "t03", "part": "Voiture", "title": "Tester la carte moteur L298N (trop de chauffe, perte de puissance)", "status": "done"}, {"id": "t04", "part": "Voiture", "title": "Passer au L298N : un hacheur qui contrôle le moteur", "status": "done"}, {"id": "t05", "part": "Voiture", "title": "Servomoteur de direction sur les roues avant", "status": "done"}, {"id": "t06", "part": "Voiture", "title": "Double alimentation : 7,4 V pour le moteur, 5 V pour l'ESP32 et le servo", "status": "done"}, {"id": "t07", "part": "Voiture", "title": "Code voiture : recevoir les ordres, régler l'angle et la vitesse", "status": "done"}, {"id": "t09", "part": "Manette", "title": "Manette : ESP32 + deux joysticks (gauche = direction, droite = vitesse)", "status": "done"}, {"id": "t10", "part": "Manette", "title": "Écran LCD 20×4 : DIR à gauche, GAZ à droite", "status": "done"}, {"id": "t11", "part": "Manette", "title": "Conduite progressive, 20 envois par seconde", "status": "done"}, {"id": "t12", "part": "Voiture", "title": "La voiture avance et tourne à gauche et à droite", "status": "done"}, {"id": "t13", "part": "Voiture", "title": "Marche arrière", "status": "done", "owner": "AE"}, {"id": "t14", "part": "Voiture", "title": "LED jaunes en clignotants", "status": "dropped"}, {"id": "t15", "part": "Voiture", "title": "LED rouges allumées en marche arrière", "status": "dropped"}, {"id": "t16", "part": "Voiture", "title": "Klaxon", "status": "dropped"}, {"id": "t17", "part": "Voiture", "title": "Coque de la voiture", "status": "done"}, {"id": "t18", "part": "Manette", "title": "Coque de la manette", "status": "done"}, {"id": "t19", "part": "Web & données", "title": "Base de données : sessions, télémétrie et événements", "status": "done"}, {"id": "t20", "part": "Web & données", "title": "Calcul de la vitesse et envoi dans la base", "status": "dropped"}, {"id": "t21", "part": "Web & données", "title": "Site web du projet (cette page) relié à la base", "status": "done", "owner": "MH"}, {"id": "t22", "part": "Voiture", "title": "Capteur de température", "status": "dropped"}]};
 let DATA=JSON.parse(JSON.stringify(FALLBACK)),dirty=false,readOnly=false,artifactNS=null,sheetOpen=false,sheetKind=null,trackerView='done';
 const LABEL={todo:'À faire',doing:'En cours',done:'Fait',dropped:'Retiré'},COL={done:'var(--green)',doing:'var(--blue)',todo:'var(--orange)',dropped:'#9aa8bb'},ORDER=['todo','doing','done'];
 const SHEETS={
@@ -1258,7 +1329,7 @@ function jumboTick(dt,now){
 /* ======================================================================
    ATELIER — flip card + lightbox
    ====================================================================== */
-const LB=[['media/manette.jpg','La manette','Coque jaune imprimée en 3D, écran LCD bleu 20×4 et deux joysticks'],['media/chassis.jpg','La voiture','Abaisseur réglé à 4,99 V, DRV8871, ESP32, servomoteur et batterie 7,4 V'],['media/manette_lcd.jpg','L\'écran','Au repos : DIR | GAZ — CENTRE | STOP'],['media/esp32_on.jpg','Sous tension','LED rouge allumée : l\'ESP32 de la manette tourne'],['media/esp32_top.jpg','Face A','L\'ESP32 de la manette, câbles des joysticks et de l\'écran branchés'],['media/soudures.jpg','Face B','Le dessous de la plaque 40×60 mm : chaque fil est soudé à la main']];
+const LB=[['media/manette.jpg','La manette','Coque jaune imprimée en 3D, écran LCD bleu 20×4 et deux joysticks'],['media/chassis.jpg','La voiture','Abaisseur réglé à 4,99 V, L298N, ESP32, servomoteur et batterie 7,4 V'],['media/manette_lcd.jpg','L\'écran','Au repos : DIR | GAZ — CENTRE | STOP'],['media/esp32_on.jpg','Sous tension','LED rouge allumée : l\'ESP32 de la manette tourne'],['media/esp32_top.jpg','Face A','L\'ESP32 de la manette, câbles des joysticks et de l\'écran branchés'],['media/soudures.jpg','Face B','Le dessous de la plaque 40×60 mm : chaque fil est soudé à la main']];
 let lbOpen=false,lbI=0,lbBack=null;
 function lbShow(){const [src,t,c]=LB[lbI];$('lbImg').src=src;$('lbImg').alt=t+' : '+c;$('lbCap').innerHTML=`${t}<small>${c}</small>`;$('lbImg').style.animation='none';void $('lbImg').offsetWidth;$('lbImg').style.animation='';}
 function openLB(i){lbI=i;lbOpen=true;lbBack=document.activeElement;lbShow();$('lb').classList.add('open');sfx.pad();$('lbClose').focus();}
@@ -1281,10 +1352,10 @@ $('padPrompt').onclick=openPad;
 /* ======================================================================
    ASSEMBLAGE — la voiture se monte pièce par pièce (mode présentation)
    ====================================================================== */
-// carG children: 0 châssis,1 pare-choc,2 carte bleue,3 carte rouge,4 batterie,5 LED carte,6 câbles,7 aileron,8-9 montants,10 numéro,11-12 clignotants,13 feu arrière,14-17 roues
-const ASM_ORDER=[0,1,14,15,16,17,4,3,2,5,6,7,8,9,10,11,12,13];
-const ASM_LAB={0:['Châssis','#9aa8bb'],14:['Servo : direction','#1f7cff'],16:['Moteur arrière','#f0384b'],4:['Batterie 7,4 V','#22b45a'],3:['Hacheur DRV8871','#f0384b'],2:['ESP32 + abaisseur 5 V','#1f7cff'],6:['Câblage soudé main','#7d6bff'],11:['LED (à venir)','#ffcc29']};
-const ASM_LIST=[0,14,16,4,3,2,6,11].map(i=>ASM_LAB[i][0]);
+// carG children: 0 châssis,1 pare-chocs,2 plaque,3 pont en H,4 batterie,5 ESP32+abaisseur,6 câbles,7-10 roues,11 coque,12 aileron,13-14 phares,15 feux arrière
+const ASM_ORDER=[0,1,7,8,9,10,2,4,3,5,6,11,12,13,14,15];
+const ASM_LAB={0:['Châssis','#9aa8bb'],7:['Servo : direction','#1f7cff'],9:['Moteur arrière','#f0384b'],4:['Batterie 7,4 V','#22b45a'],3:['Pont en H L298N','#f0384b'],5:['ESP32 + abaisseur 5 V','#1f7cff'],6:['Câblage','#ff8c1a'],11:['Coque Peugeot 207','#ffcc29']};
+const ASM_LIST=[0,7,9,4,3,5,6,11].map(i=>ASM_LAB[i][0]);
 const ASM={on:false,t:0,parts:[],landedLabels:[],done:false,labels:[]};
 const easeBounce=x=>{const n=7.5625,d=2.75;if(x<1/d)return n*x*x;if(x<2/d)return n*(x-=1.5/d)*x+.75;if(x<2.5/d)return n*(x-=2.25/d)*x+.9375;return n*(x-=2.625/d)*x+.984375;};
 const easeOut=x=>1-Math.pow(1-x,3);
@@ -1324,13 +1395,13 @@ function asmTick(dt){
 const JB=[0,19,-(FZ+16)];
 const TOUR=[
  {t:'NITRO, notre voiture radiocommandée',s:'Une voiture et sa manette, construites autour de deux ESP32 qui se parlent en direct.',cam:[[0,40,58],[0,0,0]],go:()=>openSheet('projet')},
- {t:'Pièce par pièce',s:'La voiture se monte sous vos yeux : châssis, roues, batterie, hacheur, ESP32, câblage.',cam:now=>{const a=now/5200,pr=ASM.parts.length?ASM.parts.filter(p=>p.landed).length/ASM.parts.length:0,r=17-6.5*pr;return [[Math.cos(a)*r,10-4.6*pr,Math.sin(a)*r],[0,ASM.done?1.2:5.2-3*pr,0]];},go:()=>startAssembly()},
- {t:'Sous le capot',s:'Le hacheur DRV8871 contrôle le moteur, le servomoteur tourne les roues, double alimentation 7,4 V / 5 V.',cam:[[-30,18,30],[0,0,0]],go:()=>openSheet('archi')},
+ {t:'Pièce par pièce',s:'La voiture se monte sous vos yeux : châssis, roues, batterie, pont en H, ESP32, câblage, puis la coque Peugeot 207.',cam:now=>{const a=now/5200,pr=ASM.parts.length?ASM.parts.filter(p=>p.landed).length/ASM.parts.length:0,r=17-6.5*pr;return [[Math.cos(a)*r,10-4.6*pr,Math.sin(a)*r],[0,ASM.done?1.2:5.2-3*pr,0]];},go:()=>startAssembly()},
+ {t:'Sous le capot',s:'Le pont en H L298N contrôle le moteur, le servomoteur tourne les roues, double alimentation 7,4 V / 5 V.',cam:[[-30,18,30],[0,0,0]],go:()=>openSheet('archi')},
  {t:'But ! Ce qui est déjà fait',s:'Un but chez Orange affiche les tâches terminées, en direct.',cam:[[FX-4,12,26],[FX+10,1,0]],go:()=>{G.score={b:0,o:0};scoreGoal('o');}},
- {t:'Contre son camp : la suite',s:'Un but dans notre cage affiche ce qu\'il reste à faire.',cam:[[-FX+18,12,26],[-FX+10,1,0]],go:()=>scoreGoal('b')},
- {t:'Le vrai NITRO',s:'Photos du prototype et la vidéo de la démo du 7 novembre sur l\'écran géant.',cam:[[12,15,2],[12,JB[1]-2,JB[2]]],go:()=>{openSheet('atelier');setJumbo('live');}},
+ {t:'Contre son camp : rien à faire !',s:'Un but dans notre cage affiche ce qu\'il reste à faire : toutes les tâches retenues sont terminées.',cam:[[-FX+18,12,26],[-FX+10,1,0]],go:()=>scoreGoal('b')},
+ {t:'Le vrai NITRO',s:'Photos de la version finale (coques de la voiture et de la manette) et la vidéo de démo sur l\'écran géant.',cam:[[12,15,2],[12,JB[1]-2,JB[2]]],go:()=>{openSheet('atelier');setJumbo('live');}},
  {t:'L\'équipe',s:'Quatre pilotes : chaque carte montre les tâches de chacun.',cam:[[12,15,2],[12,JB[1]-2,JB[2]]],go:()=>{setJumbo('team');openSheet('team');}},
- {t:'La suite : les données',s:'Base de données (sessions, télémétrie, événements) puis la vitesse affichée sur le site.',cam:[[24,22,30],[0,0,0]],go:()=>openSheet('tele')},
+ {t:'Les données',s:'Base de données SQLite : chaque session de conduite est enregistrée (10 mesures par seconde, événements, classement).',cam:[[24,22,30],[0,0,0]],go:()=>openSheet('tele')},
  {t:'À vous de jouer !',s:'Scannez le QR code : le site marche aussi sur téléphone.',cam:[[11,14,0],[11,JB[1]-1,JB[2]]],go:()=>{setJumbo('qr');$('qrBig').classList.add('show');}}
 ];
 let tourI=-1,tourBack=null;

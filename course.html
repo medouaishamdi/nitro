@@ -2715,19 +2715,97 @@ function farFromTrack(x,z,dmin){for(let j=0;j<M;j+=3)if((PTS[j].x-x)**2+(PTS[j].
 // modèle de voiture (style NITRO)
 const wheelGeo=new THREE.CylinderGeometry(.55,.55,.5,14).rotateZ(Math.PI/2),tireMat=new THREE.MeshLambertMaterial({color:0x1b1d22}),darkMat=new THREE.MeshLambertMaterial({color:0x22262e});
 const shadowTex=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,4,32,32,30);r.addColorStop(0,'rgba(0,0,0,.45)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);});
+// ---- NITRO : la vraie voiture (Peugeot 207 rallye jaune n°17 sur châssis crawler)
+// renvoie un THREE.Group ; ordre des enfants :
+// 0 châssis, 1 pare-chocs, 2 plaque rouge, 3 pont en H L298N, 4 batterie, 5 ESP32 + abaisseur, 6 câbles,
+// 7-10 roues (AVG, AVD, ARG, ARD), 11 coque, 12 aileron, 13 phare G, 14 phare D, 15 feux arrière
+function nitroCanvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;}
+function buildNitro207(opt){
+  opt=opt||{};
+  const MAT=opt.Mat||THREE.MeshStandardMaterial,BODY=opt.body||'#ffd21a',shadow=opt.shadow!==false;
+  const G=new THREE.Group();
+  const mat=(o)=>{if(MAT!==THREE.MeshStandardMaterial){delete o.roughness;delete o.metalness;}return new MAT(o);};
+  const add=(parent,geo,m,x,y,z)=>{const s=new THREE.Mesh(geo,m);s.position.set(x,y,z);if(shadow)s.castShadow=true;parent.add(s);return s;};
+  const black=mat({color:0x15171c,roughness:.6});
+  const stripes=(g,x,y,w,h,vert)=>{const cols=['#c8102e','#ffffff','#1e3f9e','#111111','#c8102e'];const n=cols.length;
+    cols.forEach((c,i)=>{g.fillStyle=c;if(vert)g.fillRect(x+i*w/n,y,w/n+1,h);else g.fillRect(x,y+i*h/n,w,h/n+1);});};
+  // ---------- châssis + électronique
+  add(G,new THREE.BoxGeometry(1.35,.22,3.3),black,0,.55,0);
+  add(G,new THREE.BoxGeometry(1.5,.26,.32),black,0,.6,2.0);
+  add(G,new THREE.BoxGeometry(1.3,.05,2.3),mat({color:0xe8231f,roughness:.5}),0,.7,-.05);
+  const hb=new THREE.Group();hb.position.set(.28,.78,.55);G.add(hb);
+  add(hb,new THREE.BoxGeometry(.45,.05,.45),mat({color:0xc8102e}),0,0,0);add(hb,new THREE.BoxGeometry(.22,.22,.12),black,0,.13,0);
+  add(G,new THREE.BoxGeometry(.5,.24,1.15),mat({color:0x22252e,roughness:.35}),-.3,.86,-.75);
+  const eb=new THREE.Group();eb.position.set(.25,.76,-.55);G.add(eb);
+  add(eb,new THREE.BoxGeometry(.38,.04,.7),mat({color:0x1d4fd8}),0,0,0);add(eb,new THREE.BoxGeometry(.3,.05,.3),mat({color:0x1f6fd0}),0,.05,-.55);
+  add(eb,new THREE.BoxGeometry(.16,.03,.1),new THREE.MeshBasicMaterial({color:0xff3344}),0,.06,-.55);
+  const wire=add(G,new THREE.TorusGeometry(.42,.03,6,24,Math.PI*1.25),mat({color:0xff8c1a}),-.1,.9,.15);wire.rotation.y=Math.PI/2;
+  // ---------- roues tout-terrain
+  const R=.58,W=.5,tread=nitroCanvas(256,64,(g,w,h)=>{g.fillStyle='#141414';g.fillRect(0,0,w,h);g.fillStyle='#2a2a2a';for(let i=0;i<16;i++){const x=i*16;g.fillRect(x,0,8,h*.45);g.fillRect(x+8,h*.55,8,h*.45);}});
+  tread.wrapS=THREE.RepeatWrapping;tread.repeat.set(2,1);
+  const tire=mat({map:tread,color:0xffffff,roughness:.95}),rim=mat({color:0x1a1a1a,roughness:.4,metalness:.4}),hub=mat({color:0x3a3d44,roughness:.4});
+  const wg=new THREE.CylinderGeometry(R,R,W,28,1,false);wg.rotateZ(Math.PI/2);
+  const wheels=[],front=[];
+  for(const [x,z,f] of [[-1.05,1.3,1],[1.05,1.3,1],[-1.05,-1.3,0],[1.05,-1.3,0]]){
+    const pv=new THREE.Group();pv.position.set(x,R,z);G.add(pv);
+    const w=new THREE.Mesh(wg,tire);if(shadow)w.castShadow=true;pv.add(w);
+    const r=new THREE.Mesh(new THREE.CylinderGeometry(R*.6,R*.6,W+.02,12).rotateZ(Math.PI/2),rim);w.add(r);
+    for(let k=0;k<5;k++){const sp=new THREE.Mesh(new THREE.BoxGeometry(W+.04,.07,R*1.05),hub);sp.rotation.x=k*Math.PI/5;w.add(sp);}
+    wheels.push(w);if(f)front.push(pv);}
+  // ---------- coque Peugeot 207 rallye
+  const body=new THREE.Group();G.add(body);
+  const side=(flip)=>nitroCanvas(512,128,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);
+    g.save();if(flip){g.translate(w,0);g.scale(-1,1);}
+    g.fillStyle='#111';g.fillRect(0,h*.82,w,h*.18);
+    g.save();g.translate(w*.62,0);g.transform(1,0,-.6,1,0,0);stripes(g,0,0,70,h*.82,true);g.restore();
+    g.fillStyle='#c8102e';g.fillRect(w*.0,h*.62,w*.22,h*.12);
+    g.restore();
+    g.fillStyle='#111';g.font='bold 28px Arial, sans-serif';g.textBaseline='middle';g.textAlign='center';
+    g.fillText('PEUGEOT 207',flip?w*.56:w*.44,h*.47);});
+  const top=nitroCanvas(256,512,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);stripes(g,w*.58,0,w*.3,h,true);});
+  const nose=nitroCanvas(512,160,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);
+    g.fillStyle='#c8102e';g.fillRect(w*.18,h*.5,w*.64,h*.3);g.fillStyle='#fff';g.font='bold 44px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('TOTAL',w/2,h*.66);
+    g.fillStyle='#111';g.fillRect(w*.35,h*.18,w*.3,h*.18);g.fillStyle='#ddd';g.beginPath();g.arc(w/2,h*.27,9,0,7);g.fill();});
+  const tail=nitroCanvas(512,160,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);g.fillStyle='#111';g.fillRect(w*.3,h*.55,w*.4,h*.2);
+    g.fillStyle='#fff';g.font='bold 26px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('NITRO 17',w/2,h*.65);});
+  const sideL=mat({map:side(false),roughness:.45}),sideR=mat({map:side(true),roughness:.45}),topM=mat({map:top,roughness:.4}),
+        noseM=mat({map:nose,roughness:.45}),tailM=mat({map:tail,roughness:.45}),yel=mat({color:new THREE.Color(BODY),roughness:.45});
+  // bas de caisse : +x,-x,+y,-y,+z,-z
+  add(body,new THREE.BoxGeometry(1.95,.62,3.9),[sideR,sideL,topM,black,noseM,tailM],0,1.08,0);
+  // capot plongeant
+  const hood=add(body,new THREE.BoxGeometry(1.8,.16,1.25),[yel,yel,topM,yel,yel,yel],0,1.44,1.2);hood.rotation.x=.12;
+  // habitacle : vitres sombres, toit rayé avec le 17
+  const glass=mat({color:0x101722,roughness:.15,metalness:.5});
+  const roof=nitroCanvas(256,256,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);stripes(g,w*.6,0,w*.3,h,true);
+    g.fillStyle='#fff';g.fillRect(w*.08,h*.25,w*.45,h*.5);g.strokeStyle='#111';g.lineWidth=6;g.strokeRect(w*.08,h*.25,w*.45,h*.5);
+    g.save();g.translate(w*.305,h*.5);g.rotate(Math.PI/2);g.fillStyle='#111';g.font='bold 92px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('17',0,4);g.restore();});
+  const ws=nitroCanvas(256,96,(g,w,h)=>{g.fillStyle='#101722';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(0,0,w,h*.28);
+    g.fillStyle='#111';g.font='bold 22px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('PEUGEOT',w/2,h*.15);});
+  const sideWin=nitroCanvas(256,96,(g,w,h)=>{g.fillStyle=BODY;g.fillRect(0,0,w,h);g.fillStyle='#101722';g.beginPath();g.moveTo(w*.12,h*.88);g.lineTo(w*.3,h*.12);g.lineTo(w*.92,h*.12);g.lineTo(w*.95,h*.88);g.fill();
+    g.fillStyle=BODY;g.fillRect(w*.56,0,w*.05,h);});
+  const swm=mat({map:sideWin,roughness:.3}),wsm=mat({map:ws,roughness:.2}),rfm=mat({map:roof,roughness:.4});
+  add(body,new THREE.BoxGeometry(1.66,.58,2.45),[swm,swm,rfm,black,wsm,glass],0,1.68,-.62);
+  // élargisseurs d'ailes noirs
+  for(const [x,z] of [[-1.0,1.3],[1.0,1.3],[-1.0,-1.3],[1.0,-1.3]])add(body,new THREE.BoxGeometry(.14,.16,1.25),black,x,1.36,z);
+  // rétroviseurs
+  for(const x of [-.9,.9])add(body,new THREE.BoxGeometry(.16,.12,.1),yel,x,1.62,.45);
+  // ---------- aileron
+  const wingG=new THREE.Group();wingG.position.set(0,2.08,-1.78);G.add(wingG);
+  add(wingG,new THREE.BoxGeometry(1.85,.06,.5),black,0,0,0);for(const x of [-.86,.86])add(wingG,new THREE.BoxGeometry(.06,.2,.5),black,x,.06,0);
+  for(const x of [-.55,.55])add(wingG,new THREE.BoxGeometry(.07,.38,.12),black,x,-.2,.12);
+  // ---------- phares et feux (pilotés par le jeu)
+  const ledL=add(G,new THREE.BoxGeometry(.34,.14,.06),new THREE.MeshBasicMaterial({color:0x6b5a10}),-.62,1.2,1.97);
+  const ledR=add(G,new THREE.BoxGeometry(.34,.14,.06),new THREE.MeshBasicMaterial({color:0x6b5a10}),.62,1.2,1.97);
+  const ledRear=add(G,new THREE.BoxGeometry(1.5,.12,.06),new THREE.MeshBasicMaterial({color:0x5a0d14}),0,1.25,-1.97);
+  G.userData={wheels,front,ledL,ledR,ledRear,body,wing:wingG};
+  return G;
+}
+
 function makeCar(color){
-  const g=new THREE.Group(),body=new THREE.MeshLambertMaterial({color});
-  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m;};
-  add(new THREE.BoxGeometry(2.3,.45,4.4),darkMat,0,.6,0);
-  add(new THREE.BoxGeometry(2.0,.55,2.6),body,0,1.05,-.2);
-  add(new THREE.BoxGeometry(1.7,.35,1.3),body,0,.95,1.65);
-  add(new THREE.BoxGeometry(1.3,.45,1.1),new THREE.MeshLambertMaterial({color:0x9fd3ff}),0,1.45,-.1);
-  add(new THREE.BoxGeometry(2.4,.14,.6),body,0,1.55,-2.0);
-  for(const s of [-.7,.7])add(new THREE.BoxGeometry(.12,.45,.12),darkMat,s,1.3,-2.0);
-  for(const s of [-.6,.6])add(new THREE.BoxGeometry(.4,.18,.08),new THREE.MeshBasicMaterial({color:0xfff3a0}),s,.85,2.32);
-  g.userData.wheels=[];for(const [x,z] of [[-1.2,1.4],[1.2,1.4],[-1.2,-1.4],[1.2,-1.4]]){const w=add(wheelGeo,tireMat,x,.55,z);g.userData.wheels.push(w);}
-  const sh=new THREE.Mesh(new THREE.PlaneGeometry(4,6),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.06;g.add(sh);
-  const fl=new THREE.Mesh(new THREE.ConeGeometry(.45,2,8),new THREE.MeshBasicMaterial({color:0xff8a00,transparent:true,opacity:.85}));fl.rotation.x=-Math.PI/2;fl.position.set(0,.8,-3);fl.visible=false;g.add(fl);g.userData.flame=fl;
+  const css='#'+new THREE.Color(color).getHexString();
+  const g=buildNitro207({Mat:THREE.MeshLambertMaterial,body:css,shadow:false});g.scale.setScalar(1.15);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.6,5.4),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.06;g.add(sh);
+  const fl=new THREE.Mesh(new THREE.ConeGeometry(.4,1.8,8),new THREE.MeshBasicMaterial({color:0xff8a00,transparent:true,opacity:.85}));fl.rotation.x=-Math.PI/2;fl.position.set(0,.9,-2.8);fl.visible=false;g.add(fl);g.userData.flame=fl;
   scene.add(g);return g;
 }
 function poseCar(g,c,dt){g.position.set(c.x,0,c.z);g.rotation.y=c.h;for(const w of g.userData.wheels)w.rotation.x+=c.v*dt/.55;g.userData.flame.visible=c.boostT>0;if(c.boostT>0)g.userData.flame.scale.setScalar(.8+Math.random()*.5);}
