@@ -80,6 +80,29 @@ CREATE TABLE IF NOT EXISTS tours (
   date        TEXT    NOT NULL
 );
 
+-- Qualité de la liaison radio manette <-> voiture (2 mesures par seconde)
+CREATE TABLE IF NOT EXISTS liaison (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id  INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  t_ms        INTEGER NOT NULL CHECK (t_ms >= 0),
+  rssi_dbm    INTEGER CHECK (rssi_dbm BETWEEN -120 AND 0),   -- NULL si la voiture ne répond pas
+  latence_ms  REAL    CHECK (latence_ms >= 0),
+  pertes_pct  INTEGER NOT NULL CHECK (pertes_pct BETWEEN 0 AND 100)
+);
+CREATE INDEX IF NOT EXISTS idx_liaison_session ON liaison(session_id, t_ms);
+
+-- Résumé de la liaison par session
+CREATE VIEW IF NOT EXISTS v_liaison AS
+SELECT session_id,
+       COUNT(*)                         AS nb_mesures,
+       ROUND(AVG(rssi_dbm), 1)          AS signal_moyen_dbm,
+       MIN(rssi_dbm)                    AS signal_min_dbm,
+       ROUND(AVG(latence_ms), 1)        AS latence_moy_ms,
+       ROUND(MAX(latence_ms), 1)        AS latence_max_ms,
+       ROUND(AVG(pertes_pct), 1)        AS pertes_moy_pct
+  FROM liaison
+ GROUP BY session_id;
+
 -- La durée est calculée par la base elle-même à la fin d'une session
 CREATE TRIGGER IF NOT EXISTS trg_duree_session
 AFTER UPDATE OF fin ON sessions
@@ -137,6 +160,14 @@ SELECT p.nom AS pilote, MIN(t.temps_s) AS meilleur_tour_s, COUNT(*) AS nb_tours
     ['Événements', `SELECT e.horodatage, e.type, e.detail, e.session_id
   FROM evenements e ORDER BY e.id DESC LIMIT 50;`],
     ['Classement de la course', 'SELECT * FROM v_classement;'],
+    ['Qualité de la liaison radio', `SELECT s.id AS session, s.mode, l.signal_moyen_dbm, l.signal_min_dbm,
+       l.latence_moy_ms, l.latence_max_ms, l.pertes_moy_pct
+  FROM v_liaison l JOIN sessions s ON s.id = l.session_id
+ ORDER BY s.id DESC;`],
+    ['Portée : signal et pertes', `SELECT (rssi_dbm / 5) * 5 AS signal_dbm, COUNT(*) AS mesures,
+       ROUND(AVG(pertes_pct), 1) AS pertes_moy_pct, ROUND(AVG(latence_ms), 1) AS latence_moy_ms
+  FROM liaison WHERE rssi_dbm IS NOT NULL
+ GROUP BY signal_dbm ORDER BY signal_dbm DESC;`],
   ];
 
   /* ---------------------------------------------------------------- */
@@ -237,6 +268,16 @@ SELECT p.nom AS pilote, MIN(t.temps_s) AS meilleur_tour_s, COUNT(*) AS nb_tours
     run('INSERT INTO telemetrie(session_id, t_ms, angle_deg, vitesse_pwm, source) VALUES (?,?,?,?,?)',
         [S.session.id, Math.max(0, Math.round(now - S.session.t0)), inp.angle, inp.pwm, inp.src]);
     if (inp.pwm < 0 && S.lastPwm >= 0) event('marche_arriere', inp.pwm);
+    // qualité de la liaison radio (si la manette envoie la télémétrie), 2 fois par seconde
+    const T = LINK.tele;
+    if (T && S.session.mode !== 'jeu' && now - T.t < 1000 && now - (S.lastTele || 0) >= 500) {
+      S.lastTele = now;
+      run('INSERT INTO liaison(session_id, t_ms, rssi_dbm, latence_ms, pertes_pct) VALUES (?,?,?,?,?)',
+          [S.session.id, Math.max(0, Math.round(now - S.session.t0)), T.rssi, T.lat, Math.max(0, Math.min(100, T.loss))]);
+      const muette = T.loss >= 100;
+      if (muette && !S.carMute) event('perte_liaison', 'la voiture ne répond plus (100 % de pertes)');
+      S.carMute = muette;
+    }
     S.lastPwm = inp.pwm; S.session.n++;
     if (S.session.n % 10 === 0) refreshLive();
   }
@@ -455,7 +496,9 @@ canvas.dbchart{width:100%;height:200px;display:block}
       if (selSession == null) selSession = rows[0].id;
     }
     const s = selSession && one('SELECT id, pilote, mode, debut, duree_s FROM v_sessions WHERE id = ?', [selSession]);
-    $('dbChart2T').textContent = s ? `Session #${s.id} · ${s.pilote} · ${s.mode} · ${s.debut} · ${s.duree_s ?? '…'} s` : 'Session';
+    const lq = s && one('SELECT * FROM v_liaison WHERE session_id = ?', [s.id]);
+    $('dbChart2T').textContent = s ? `Session #${s.id} · ${s.pilote} · ${s.mode} · ${s.debut} · ${s.duree_s ?? '…'} s`
+      + (lq ? ` · 📡 ${lq.signal_moyen_dbm ?? '–'} dBm, ${lq.latence_moy_ms ?? '–'} ms, ${lq.pertes_moy_pct} % pertes` : '') : 'Session';
     drawChart($('dbChart2'), s && s.id);
   }
   function runSql() {
@@ -478,13 +521,14 @@ canvas.dbchart{width:100%;height:200px;display:block}
   $('dbSql').value = EXAMPLES[0][1];
 
   $('dbDdl').textContent = SCHEMA.trim();
-  $('dbEr').innerHTML = `<svg viewBox="0 0 860 392" width="100%" style="max-height:420px">
+  $('dbEr').innerHTML = `<svg viewBox="0 0 860 420" width="100%" style="max-height:420px">
   <defs><marker id="dbm" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#10213b" stroke-width="1.5"/></marker></defs>
   ${[['pilotes', 20, 20, ['🔑 id', 'nom (unique)', 'cree_le']],
      ['sessions', 300, 20, ['🔑 id', '🔗 pilote_id', 'mode', 'debut', 'fin', 'duree_s (trigger)']],
      ['telemetrie', 600, 20, ['🔑 id', '🔗 session_id', 't_ms', 'angle_deg (45–135)', 'vitesse_pwm (±255)', 'source (M/W/V/J)']],
      ['evenements', 600, 200, ['🔑 id', '🔗 session_id', 'horodatage', 'type', 'detail']],
-     ['tours', 20, 170, ['🔑 id', '🔗 pilote_id', '🔗 session_id', 'temps_s', 'date']]].map(([n, x, y, f]) =>
+     ['tours', 20, 170, ['🔑 id', '🔗 pilote_id', '🔗 session_id', 'temps_s', 'date']],
+     ['liaison', 300, 200, ['🔑 id', '🔗 session_id', 't_ms', 'rssi_dbm', 'latence_ms', 'pertes_pct']]].map(([n, x, y, f]) =>
     `<g><rect x="${x}" y="${y}" width="230" height="${30 + f.length * 19}" rx="10" fill="#fff" stroke="#10213b"/>
      <rect x="${x}" y="${y}" width="230" height="26" rx="10" fill="#10213b"/><text x="${x + 12}" y="${y + 18}" fill="#fff" font-weight="800" font-size="13">${n}</text>
      ${f.map((t, i) => `<text x="${x + 12}" y="${y + 44 + i * 19}" font-size="12" fill="#10213b">${esc(t)}</text>`).join('')}</g>`).join('')}
@@ -493,11 +537,12 @@ canvas.dbchart{width:100%;height:200px;display:block}
     <path d="M530,55 L598,55" marker-end="url(#dbm)"/><text x="540" y="48" fill="#5a6b85" stroke="none">1 — n</text>
     <path d="M530,120 L565,120 L565,240 L598,240" marker-end="url(#dbm)"/><text x="570" y="185" fill="#5a6b85" stroke="none">1 — n</text>
     <path d="M135,105 L135,168" marker-end="url(#dbm)"/><text x="140" y="140" fill="#5a6b85" stroke="none">1 — n</text>
-    <path d="M300,140 L270,140 L270,230 L252,230" marker-end="url(#dbm)"/><text x="275" y="190" fill="#5a6b85" stroke="none">0..1 — n</text>
+    <path d="M300,140 L270,140 L270,230 L252,230" marker-end="url(#dbm)"/>
+    <path d="M415,164 L415,198" marker-end="url(#dbm)"/><text x="420" y="186" fill="#5a6b85" stroke="none">1 — n</text><text x="275" y="190" fill="#5a6b85" stroke="none">0..1 — n</text>
   </g>
-  <text x="20" y="350" font-size="12" fill="#5a6b85">Vues : v_sessions (résumé par session), v_classement (meilleur tour par pilote)</text>
-  <text x="20" y="368" font-size="12" fill="#5a6b85">Trigger : trg_duree_session calcule duree_s quand la session se termine</text>
-  <text x="20" y="386" font-size="12" fill="#5a6b85">Suppression en cascade : effacer une session efface ses mesures et ses événements</text>
+  <text x="20" y="372" font-size="12" fill="#5a6b85">Vues : v_sessions (résumé par session), v_classement (meilleur tour), v_liaison (qualité radio)</text>
+  <text x="20" y="390" font-size="12" fill="#5a6b85">Trigger : trg_duree_session calcule duree_s quand la session se termine</text>
+  <text x="20" y="408" font-size="12" fill="#5a6b85">Suppression en cascade : effacer une session efface ses mesures et ses événements</text>
   </svg>`;
 
   function download(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type }));

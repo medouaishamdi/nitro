@@ -263,6 +263,17 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
 .lp-live b{display:block;font-family:var(--mono);font-size:15px;color:var(--ink)}
 .lp-stop{width:100%;background:var(--red);color:#fff;border-radius:12px;padding:10px;font-family:var(--display);font-size:17px;letter-spacing:.05em}
 .lp-note{font-size:11.5px;font-weight:700;color:var(--muted);margin:8px 0 0;line-height:1.35}
+.lp-tele{background:var(--mist);border-radius:12px;padding:8px 10px;margin:0 0 10px;display:none}
+.lp-tele.show{display:block}
+.lp-tele .tt{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;font-weight:900;color:var(--muted);letter-spacing:.05em}
+.lp-tele .bars{display:flex;align-items:flex-end;gap:2px;height:16px}
+.lp-tele .bars i{width:5px;background:#c4cfdc;border-radius:1px}
+.lp-tele .bars i.on{background:var(--green)}
+.lp-tele .bars.weak i.on{background:var(--orange)}.lp-tele .bars.bad i.on{background:var(--red)}
+.lp-tele .vals{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0 4px;text-align:center;font-size:10px;font-weight:900;color:var(--muted)}
+.lp-tele .vals b{display:block;font-family:var(--mono);font-size:14px;color:var(--ink)}
+.lp-tele canvas{width:100%;height:46px;display:block}
+.lp-tele .msg{font-size:11px;font-weight:800;color:var(--red);text-align:center}
 .lp-warn{background:#fff4ea;color:#b54d00;border-radius:10px;padding:7px 9px;font-size:12px;font-weight:800;margin-top:8px;display:none}
 .lp-warn.show{display:block}
 /* assembly labels */
@@ -376,6 +387,12 @@ body.touring .lcdbox,body.touring .boostbox,body.touring .touch,body.touring .pa
   </div>
   <label class="lp-sp">Vitesse max <input type="range" id="lpMax" min="30" max="100" step="5" value="40"><b id="lpMaxV">40 %</b></label>
   <div class="lp-live"><span>ANGLE<b id="lpA">–</b></span><span>VITESSE<b id="lpV">–</b></span><span>SOURCE<b id="lpS">–</b></span></div>
+  <div class="lp-tele" id="lpTele">
+    <div class="tt"><span>📡 LIAISON RADIO (ESP-NOW)</span><span class="bars" id="ltBars"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:13px"></i><i style="height:16px"></i></span></div>
+    <div class="vals"><span>SIGNAL<b id="ltR">–</b></span><span>LATENCE<b id="ltL">–</b></span><span>PERTES<b id="ltP">–</b></span></div>
+    <canvas id="ltC" width="540" height="92"></canvas>
+    <div class="msg" id="ltMsg"></div>
+  </div>
   <button class="lp-stop" id="lpStop">STOP (X)</button>
   <div class="lp-warn" id="lpWarn">Les joysticks de la manette ont la priorité.</div>
   <p class="lp-note" id="lpNote">Connectez la manette en USB, ou sans fil en Bluetooth (Chrome ou Edge). Les vrais joysticks sont toujours prioritaires ; si le site se tait 0,3 s, la voiture s'arrête.</p>
@@ -1368,7 +1385,31 @@ function lpMode(m){
     toast(m==='mirror'?'Mode Miroir : bougez les vrais joysticks':'Mode Pilote : conduisez au clavier, la vraie voiture suit');
   }
 }
+
+/* ---- TÉLÉMÉTRIE : la voiture répond, la manette mesure signal / latence / pertes ----
+   ligne « T,rssiVoiture,rssiManette,latence(0,1 ms),pertes% » toutes les 250 ms */
+LINK.teleHist=[];
+function teleLine(line){
+  const q=line.split(',');if(q.length<5)return;
+  const rv=parseInt(q[1],10),rm=parseInt(q[2],10),lat=parseInt(q[3],10)/10,loss=parseInt(q[4],10);if([rv,rm,lat,loss].some(isNaN))return;
+  const ok=loss<100&&(rv!==0||rm!==0),rssi=ok?Math.min(rv,rm):null;
+  LINK.tele={rv,rm,rssi,lat:ok?lat:null,loss,t:performance.now()};
+  LINK.teleHist.push(rssi);if(LINK.teleHist.length>240)LINK.teleHist.shift();
+  $('lpTele').classList.add('show');
+  $('ltR').textContent=ok?rssi+' dBm':'–';$('ltL').textContent=ok?lat.toFixed(1)+' ms':'–';$('ltP').textContent=loss+' %';
+  const lvl=!ok?0:rssi>-55?5:rssi>-65?4:rssi>-75?3:rssi>-85?2:1;
+  const bars=$('ltBars');bars.classList.toggle('weak',lvl===2||lvl===3);bars.classList.toggle('bad',lvl<=1);
+  bars.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',i<lvl));
+  $('ltMsg').textContent=ok?(loss>=30?'Signal instable : rapprochez-vous de la voiture':''):'La voiture ne répond pas (éteinte ou hors de portée)';
+  const c=$('ltC'),x=c.getContext('2d'),W=c.width,Hh=c.height;x.clearRect(0,0,W,Hh);
+  const y=v=>Hh-4-(Math.max(-95,Math.min(-30,v))+95)/65*(Hh-8);
+  x.strokeStyle='#d7e3ef';x.lineWidth=1;[-50,-70,-90].forEach(v=>{x.beginPath();x.moveTo(0,y(v));x.lineTo(W,y(v));x.stroke();});
+  x.fillStyle='#5a6b85';x.font='16px sans-serif';x.fillText('-50',2,y(-50)-2);x.fillText('-90 dBm',2,y(-90)-2);
+  x.strokeStyle='#22b45a';x.lineWidth=3;x.beginPath();let pen=false;const n=LINK.teleHist.length;
+  LINK.teleHist.forEach((v,i)=>{const X=W-(n-1-i)*(W/239);if(v==null){pen=false;return;}if(!pen){x.moveTo(X,y(v));pen=true;}else x.lineTo(X,y(v));});x.stroke();
+}
 function linkLine(line){
+  if(line.startsWith('T,')){teleLine(line);return;}
   if(!line.startsWith('N,'))return;const p=line.split(',');if(p.length<4)return;
   const a=parseInt(p[1],10),v=parseInt(p[2],10);if(isNaN(a)||isNaN(v))return;
   LINK.ang=a;LINK.pwm=v;LINK.src=p[3].trim();if(!LINK.last||performance.now()-LINK.last>1000){lpSet(true,'Manette connectée · données reçues');if(LINK.note0)$('lpNote').textContent=LINK.note0;}LINK.last=performance.now();
@@ -1435,7 +1476,7 @@ async function linkClose(lost){
   try{if(LINK.writer)LINK.writer.releaseLock();}catch(e){}
   try{if(LINK.reader)await LINK.reader.cancel();}catch(e){}
   try{await port.close();}catch(e){}
-  LINK.writer=null;LINK.reader=null;lpSet(false,lost?'Manette déconnectée':'Manette non connectée');['lpA','lpV','lpS'].forEach(id=>$(id).textContent='–');
+  LINK.writer=null;LINK.reader=null;lpSet(false,lost?'Manette déconnectée':'Manette non connectée');['lpA','lpV','lpS'].forEach(id=>$(id).textContent='–');$('lpTele').classList.remove('show');LINK.tele=null;LINK.teleHist=[];
 }
 function linkStop(){if(LINK.mode!=='off'){lpMode('off');toast('STOP : la vraie voiture s\'arrête');}linkSend('W,90,0\n');}
 setInterval(()=>{
@@ -1782,5 +1823,5 @@ handStop();
 
 window.__nitro={LAB,RACE,REC,VSTOP,voiceStopNow,RUNS:()=>RUNS,PATH,G,car,ball,LINK,linkLine,lpMode,scoreGoal,openSheet,closeSheet,kickoff,setJumbo,openLB,startTour,endTour,tourStep,startAssembly,ASM};
 </script>
-<script src="db.js"></script>
+<script src="db.js?v=3"></script>
 
