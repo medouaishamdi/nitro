@@ -159,7 +159,7 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0}
 
 <!-- ================= HOST : HUD ================= -->
 <section class="scr" id="hHud">
-  <div class="hbtns"><button id="camBtn">🎥 Vue : circuit</button><button id="stopRace">⏹ Terminer</button></div>
+  <div class="hbtns"><button id="musicBtn">🎵 Musique</button><button id="camBtn">🎥 Vue : circuit</button><button id="stopRace">⏹ Terminer</button></div>
   <div class="timer"><small id="hLapInfo">2 TOURS</small><span id="hTime">0:00.00</span></div>
   <div class="endsoon" id="endsoon"></div>
   <div class="board"><h3>CLASSEMENT EN DIRECT</h3><ol id="live"></ol></div>
@@ -2543,6 +2543,41 @@ function tone(f,d,type,vol,delay){if(!AC)return;const t=AC.currentTime+(delay||0
 const beep=hi=>tone(hi?988:659,hi?.55:.22,'square',.12);
 const fanfare=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.14,i*.13));};
 
+
+// ---------- musique de course (composée en direct par le navigateur, Web Audio) ----------
+// Boucle originale façon « synthwave » : batterie, basse, accords et mélodie, 132 BPM.
+// Elle démarre au compte à rebours, monte d'un cran pendant la course et s'arrête aux résultats.
+const MUS={on:true,playing:false,step:0,next:0,timer:null,gain:null,comp:null,noise:null,intense:false};
+try{MUS.on=localStorage.getItem('nitro-gp-music')!=='off';}catch(e){}
+function musNoise(){if(MUS.noise)return MUS.noise;const b=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return MUS.noise=b;}
+function musVoice(type,f,t,dur,vol,cut){const o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();o.type=type;o.frequency.setValueAtTime(f,t);fl.type='lowpass';fl.frequency.setValueAtTime(cut||2400,t);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(fl).connect(g).connect(MUS.gain);o.start(t);o.stop(t+dur+0.03);}
+function musKick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+0.12);g.gain.setValueAtTime(0.9,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.28);o.connect(g).connect(MUS.gain);o.start(t);o.stop(t+0.3);}
+function musHit(t,dur,vol,hp){const n=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();n.buffer=musNoise();f.type='highpass';f.frequency.value=hp;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);n.connect(f).connect(g).connect(MUS.gain);n.start(t);n.stop(t+dur+0.02);}
+const MF=n=>440*Math.pow(2,(n-69)/12);
+// progression : La m – Fa – Do – Sol (une mesure chacun)
+const MUS_CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],MUS_BASS=[45,41,36,43];
+const MUS_LEAD=[76,-1,74,76,-1,79,76,74, 72,-1,72,74,-1,76,72,69, 72,-1,74,76,-1,79,81,79, 79,-1,76,74,-1,71,74,-1];
+function musStep(i,t){const st=i%16,bar=Math.floor(i/16)%4,sp=60/132/4;
+  if(st%4===0)musKick(t);
+  if(st===4||st===12)musHit(t,0.16,0.35,1400);
+  if(st%2===1||MUS.intense)musHit(t,0.04,MUS.intense?0.12:0.09,7000);
+  const b=MUS_BASS[bar];musVoice('sawtooth',MF(b+(st%4===2?12:0)),t,sp*0.9,0.18,700);
+  if(st===0||st===8)MUS_CH[bar].forEach(n=>musVoice('triangle',MF(n),t,sp*7,0.05,1800));
+  if(MUS.intense){const ln=MUS_LEAD[(Math.floor(i/2))%MUS_LEAD.length];if(st%2===0&&ln>0)musVoice('square',MF(ln),t,sp*1.6,0.06,3200);}
+  else if(st%4===0){musVoice('square',MF(MUS_CH[bar][st/4%3]+12),t,sp*1.2,0.04,2600);}
+}
+function musTick(){if(!MUS.playing||!AC)return;while(MUS.next<AC.currentTime+0.15){musStep(MUS.step,MUS.next);MUS.step++;MUS.next+=60/132/4;}}
+function musStart(){audio();if(!AC||MUS.playing||!MUS.on)return;
+  MUS.comp=AC.createDynamicsCompressor();MUS.gain=AC.createGain();MUS.gain.gain.setValueAtTime(0.0001,AC.currentTime);MUS.gain.gain.exponentialRampToValueAtTime(0.5,AC.currentTime+0.6);
+  MUS.gain.connect(MUS.comp).connect(AC.destination);MUS.playing=true;MUS.step=0;MUS.next=AC.currentTime+0.08;MUS.timer=setInterval(musTick,25);}
+function musStop(){if(!MUS.playing)return;MUS.playing=false;clearInterval(MUS.timer);const g=MUS.gain,c=MUS.comp;
+  try{g.gain.cancelScheduledValues(AC.currentTime);g.gain.setValueAtTime(g.gain.value,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+0.8);}catch(e){}
+  setTimeout(()=>{try{g.disconnect();c.disconnect();}catch(e){}},1000);}
+function musLabel(){const b=document.getElementById('musicBtn');if(b)b.textContent=MUS.on?'🎵 Musique : oui':'🔇 Musique : non';}
+setInterval(()=>{const st=ROLE==='host'?H.state:P.state;const want=MUS.on&&(st==='count'||st==='race')&&!document.hidden;
+  MUS.intense=st==='race';if(want)musStart();else musStop();},200);
+
 /* ======================================================================
    CIRCUIT
    ====================================================================== */
@@ -3030,6 +3065,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 if(typeof mqtt==='undefined'){toast('Bibliothèque réseau introuvable');}
 if(ROLE==='host')hostInit();else playerInit();
 requestAnimationFrame(loop);
+musLabel();if(document.getElementById('musicBtn'))document.getElementById('musicBtn').onclick=()=>{MUS.on=!MUS.on;try{localStorage.setItem('nitro-gp-music',MUS.on?'on':'off');}catch(e){}musLabel();if(!MUS.on)musStop();};
 window.__gp={H,P,PTS,M,LEN,SEG,simCar,newCar,gridPlace,prog,LINK};
 </script>
 </body>
